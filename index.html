@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aufgaben</title>
+<meta name="description" content="Aufgaben und Termine mit Erinnerung, auf allen Geräten gleich.">
+<meta name="theme-color" content="#111113">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aufgaben">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Anmeldung -->
+  <section id="login" class="screen" hidden>
+    <div class="login-card">
+      <img src="icons/icon-192.png" alt="" class="logo">
+      <h1>Aufgaben</h1>
+      <p class="muted">Melde dich an, damit deine Aufgaben auf allen Geräten gleich sind.</p>
+      <form id="loginForm" novalidate>
+        <label>E-Mail<input id="email" type="email" autocomplete="email" required></label>
+        <label>Passwort<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button class="btn primary" type="submit" id="loginBtn">Anmelden</button>
+        <button class="btn ghost" type="button" id="signupBtn">Neues Konto anlegen</button>
+        <button class="link" type="button" id="resetBtn">Passwort vergessen?</button>
+        <p id="loginMsg" class="msg" role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Hauptansicht -->
+  <section id="main" class="screen" hidden>
+    <header class="top">
+      <div>
+        <h1>Aufgaben</h1>
+        <p id="summary" class="muted"></p>
+      </div>
+      <button class="icon-btn" id="settingsBtn" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.4-2.5.1-1-.1-1 2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11l-.1 1 .1 1-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6Z"/></svg>
+      </button>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <form id="quickAdd" class="quick" autocomplete="off">
+      <input id="qTitle" placeholder="Neue Aufgabe …" aria-label="Neue Aufgabe" maxlength="500">
+      <div class="quick-row">
+        <input id="qDate" type="date" aria-label="Datum">
+        <input id="qTime" type="time" aria-label="Uhrzeit">
+        <select id="qRemind" aria-label="Erinnerung"></select>
+        <button class="btn primary" type="submit">Hinzufügen</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </form>
+
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Suchen" aria-label="Suchen">
+    </div>
+
+    <div id="lists"></div>
+    <p id="empty" class="empty" hidden>Alles erledigt. Zeit für eine Pause.</p>
+  </section>
+</div>
+
+<!-- Aufgabe bearbeiten -->
+<dialog id="editDlg" class="sheet">
+  <form id="editForm" method="dialog">
+    <h2>Aufgabe</h2>
+    <label>Titel<input id="eTitle" required maxlength="500"></label>
+    <label>Notiz<textarea id="eNotes" rows="3"></textarea></label>
+    <div class="two">
+      <label>Datum<input id="eDate" type="date"></label>
+      <label>Uhrzeit<input id="eTime" type="time"></label>
+    </div>
+    <label>Erinnerung<select id="eRemind"></select></label>
+    <div class="sheet-actions">
+      <button class="btn danger" type="button" id="eDelete">Löschen</button>
+      <span class="grow"></span>
+      <button class="btn ghost" type="button" id="eCancel">Abbrechen</button>
+      <button class="btn primary" type="submit" id="eSave">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Einstellungen -->
+<dialog id="setDlg" class="sheet">
+  <div>
+    <h2>Einstellungen</h2>
+    <div class="set-row">
+      <div><b>Push-Nachrichten</b><p class="muted small" id="pushState"></p></div>
+      <button class="btn primary" id="pushBtn">Aktivieren</button>
+    </div>
+    <div class="set-row">
+      <div><b>Erinnerung per E-Mail</b><p class="muted small" id="mailAddr"></p></div>
+      <label class="switch"><input type="checkbox" id="mailToggle"><span></span></label>
+    </div>
+    <div class="set-row">
+      <div><b>Test</b><p class="muted small">Schickt sofort eine Test-Erinnerung.</p></div>
+      <button class="btn ghost" id="testBtn">Test senden</button>
+    </div>
+    <div class="hint" id="iosHint" hidden>
+      <b>iPhone:</b> Push geht erst, wenn die App installiert ist: In Safari auf <b>Teilen</b> tippen, dann <b>Zum Home-Bildschirm</b>. Danach die App vom Home-Bildschirm öffnen und hier Push aktivieren.
+    </div>
+    <div class="hint" id="installHint" hidden></div>
+    <div class="sheet-actions">
+      <button class="btn ghost" id="logoutBtn">Abmelden</button>
+      <span class="grow"></span>
+      <button class="btn primary" id="setClose">Fertig</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
