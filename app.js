@@ -125,7 +125,7 @@ async function reload() {
     let tok = "kein Login-Token";
     let hasSession = false;
     try { const { data } = await sb.auth.getSession(); hasSession = !!data.session; if (hasSession) tok = "Login-Token vorhanden"; } catch {}
-    if (CLOUD && !hasSession) { await forceRelogin(); return; }
+    if (CLOUD && !hasSession) { await forceRelogin([e?.code, e?.message].filter(Boolean).join(' ')); return; }
     lastError = [e?.code, e?.message || String(e), e?.hint, tok].filter(Boolean).join(" · ");
     try { tasks = JSON.parse(localStorage.getItem("aufgaben.cache")) || tasks; } catch {}
     render(); setOffline(true);
@@ -357,12 +357,16 @@ $("resetBtn").onclick = async () => {
 };
 
 // Alte oder ungültige Anmeldung im Browser: aufräumen und zum Anmeldebildschirm
-async function forceRelogin() {
+const authLog = [];
+function storageOk() { try { localStorage.setItem("aufgaben.test", "1"); const ok = localStorage.getItem("aufgaben.test") === "1"; localStorage.removeItem("aufgaben.test"); return ok; } catch { return false; } }
+async function forceRelogin(reason = "") {
+  let keys = 0; try { keys = Object.keys(localStorage).filter((k) => k.startsWith("sb-")).length; } catch {}
+  const diag = `Grund: ${reason || "–"} · Speicher: ${storageOk() ? "ok" : "gesperrt"} · sb-Einträge: ${keys} · Ablauf: ${authLog.slice(-6).join(" → ")}`;
   try { await sb.auth.signOut({ scope: "local" }); } catch {}
   try { for (const k of Object.keys(localStorage)) if (k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k); } catch {}
   user = null; tasks = [];
   if (channel) { sb.removeChannel(channel); channel = null; }
-  show("login"); loginMsg("Bitte melde dich neu an.");
+  show("login"); loginMsg("Bitte melde dich neu an. (" + diag + ")");
 }
 
 let channel = null;
@@ -390,6 +394,7 @@ async function boot() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm");
   sb = createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
   sb.auth.onAuthStateChange((event, session) => {
+    authLog.push(event + (session ? "+" : "-"));
     if (event === "PASSWORD_RECOVERY") {
       recovery = true; show("login"); $("email").value = session?.user?.email || "";
       $("loginBtn").textContent = "Neues Passwort speichern"; loginMsg("Bitte neues Passwort eingeben.");
@@ -404,6 +409,6 @@ async function boot() {
   user = data.session?.user || null;
   if (!user) { show("login"); return; }
   const check = await sb.auth.getUser();
-  if (check.error && [401, 403].includes(check.error.status)) await forceRelogin();
+  if (check.error && [401, 403].includes(check.error.status)) await forceRelogin("Server kennt Anmeldung nicht: " + check.error.message);
 }
 boot().catch((e) => { console.error(e); show("login"); loginMsg("Die App konnte nicht starten. Bitte Internet prüfen und neu laden.", true); });
