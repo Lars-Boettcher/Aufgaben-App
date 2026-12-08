@@ -123,7 +123,9 @@ async function reload() {
   catch (e) {
     console.error(e);
     let tok = "kein Login-Token";
-    try { const { data } = await sb.auth.getSession(); if (data.session) tok = "Login-Token vorhanden"; } catch {}
+    let hasSession = false;
+    try { const { data } = await sb.auth.getSession(); hasSession = !!data.session; if (hasSession) tok = "Login-Token vorhanden"; } catch {}
+    if (CLOUD && !hasSession) { await forceRelogin(); return; }
     lastError = [e?.code, e?.message || String(e), e?.hint, tok].filter(Boolean).join(" · ");
     try { tasks = JSON.parse(localStorage.getItem("aufgaben.cache")) || tasks; } catch {}
     render(); setOffline(true);
@@ -336,6 +338,7 @@ $("loginForm").addEventListener("submit", async (e) => {
   }
   if (!email || !password) return loginMsg("Bitte E-Mail und Passwort eingeben.", true);
   loginMsg("Einen Moment …");
+  try { await sb.auth.signOut({ scope: "local" }); } catch {}
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) loginMsg(germanErr(error), true);
 });
@@ -352,6 +355,15 @@ $("resetBtn").onclick = async () => {
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   loginMsg(error ? germanErr(error) : "Wir haben dir einen Link zum Zurücksetzen geschickt.", !!error);
 };
+
+// Alte oder ungültige Anmeldung im Browser: aufräumen und zum Anmeldebildschirm
+async function forceRelogin() {
+  try { await sb.auth.signOut({ scope: "local" }); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k); } catch {}
+  user = null; tasks = [];
+  if (channel) { sb.removeChannel(channel); channel = null; }
+  show("login"); loginMsg("Bitte melde dich neu an.");
+}
 
 let channel = null;
 async function start() {
@@ -390,6 +402,8 @@ async function boot() {
   });
   const { data } = await sb.auth.getSession();
   user = data.session?.user || null;
-  if (!user) show("login");
+  if (!user) { show("login"); return; }
+  const check = await sb.auth.getUser();
+  if (check.error && [401, 403].includes(check.error.status)) await forceRelogin();
 }
 boot().catch((e) => { console.error(e); show("login"); loginMsg("Die App konnte nicht starten. Bitte Internet prüfen und neu laden.", true); });
