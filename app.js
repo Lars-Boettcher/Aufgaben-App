@@ -117,10 +117,14 @@ function render() {
   $("empty").hidden = shown.some((t) => !t.done) || q !== "";
 }
 
+let lastError = "";
 async function reload() {
-  try { tasks = await store.list(); render(); setOffline(false); }
+  try { tasks = await store.list(); lastError = ""; render(); setOffline(false); }
   catch (e) {
     console.error(e);
+    let tok = "kein Login-Token";
+    try { const { data } = await sb.auth.getSession(); if (data.session) tok = "Login-Token vorhanden"; } catch {}
+    lastError = [e?.code, e?.message || String(e), e?.hint, tok].filter(Boolean).join(" · ");
     try { tasks = JSON.parse(localStorage.getItem("aufgaben.cache")) || tasks; } catch {}
     render(); setOffline(true);
   }
@@ -128,7 +132,9 @@ async function reload() {
 function setOffline(off) {
   const b = $("banner");
   if (!CLOUD) { b.hidden = false; b.className = "banner"; b.textContent = "Vorschau: Aufgaben werden nur auf diesem Gerät gespeichert. Abgleich und Erinnerungen folgen nach der Einrichtung."; return; }
-  b.hidden = !off; b.className = "banner warn"; b.textContent = "Keine Verbindung. Du siehst den letzten Stand; Änderungen gehen erst wieder mit Internet.";
+  b.hidden = !off; b.className = "banner warn";
+  b.textContent = navigator.onLine === false ? "Keine Verbindung. Du siehst den letzten Stand; Änderungen gehen erst wieder mit Internet."
+    : "Die Aufgaben konnten nicht geladen werden." + (lastError ? " Technische Details: " + lastError : "");
 }
 
 let toastTimer;
